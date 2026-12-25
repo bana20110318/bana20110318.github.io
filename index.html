@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📚 小说阅读器</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; }
+    body { background: #f2efe8; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 16px; }
+
+    .reader-container {
+      max-width: 1100px; width: 100%; background: #fffcf8;
+      border-radius: 32px; box-shadow: 0 20px 40px rgba(0,0,0,0.12);
+      display: flex; flex-direction: column; overflow: hidden;
+      border: 1px solid #e8dfd1;
+    }
+
+    /* 顶部栏 */
+    .reader-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 18px 28px; background: #ffffffd6; backdrop-filter: blur(8px);
+      border-bottom: 1px solid #e2d7c8; flex-wrap: wrap; gap: 10px;
+    }
+    .book-title { font-size: 1.3rem; font-weight: 600; color: #3e2e21; display: flex; align-items: center; gap: 10px; }
+    .book-badge { background: #e8dacb; border-radius: 40px; padding: 4px 12px; font-size: 0.75rem; color: #5b4635; }
+    .chapter-indicator { background: #f3ede5; padding: 6px 16px; border-radius: 40px; font-size: 0.85rem; color: #5c4b39; box-shadow: inset 0 0 0 1px #dccfbe; }
+
+    /* 工具栏一：章节导航 */
+    .chapter-nav {
+      display: flex; align-items: center; gap: 8px; padding: 12px 28px;
+      background: #faf6f0; border-bottom: 1px solid #e6dcd0; flex-wrap: wrap;
+    }
+    .nav-btn {
+      background: #fff; border: 1px solid #d9cdbe; color: #3e2e21;
+      padding: 7px 14px; border-radius: 40px; font-size: 0.85rem; font-weight: 500;
+      cursor: pointer; transition: 0.15s; white-space: nowrap;
+    }
+    .nav-btn:hover:not(:disabled) { background: #efe6dc; border-color: #b7a48e; }
+    .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+    .chapter-select {
+      padding: 7px 14px; border-radius: 40px; border: 1px solid #d9cdbe;
+      background: #fff; font-size: 0.85rem; color: #3e2e21; cursor: pointer; max-width: 180px;
+    }
+
+    /* 工具栏二：页码跳转+字号+主题 */
+    .toolbar-extra {
+      display: flex; align-items: center; gap: 10px 16px; padding: 10px 28px;
+      background: #fefcf9; border-bottom: 1px solid #e6dcd0; flex-wrap: wrap; font-size: 0.85rem;
+    }
+    .page-jump-group {
+      display: flex; align-items: center; gap: 6px; background: #fff;
+      padding: 4px 12px; border-radius: 40px; border: 1px solid #e0d4c5;
+    }
+    .page-jump-group label { color: #6b5a49; font-weight: 500; }
+    .page-input {
+      width: 55px; padding: 4px 6px; border: 1px solid #d9cdbe; border-radius: 20px;
+      text-align: center; font-size: 0.85rem; background: #faf6f0; color: #3e2e21;
+    }
+    .jump-btn {
+      background: #3e2e21; border: none; color: #fffcf8; padding: 5px 14px;
+      border-radius: 30px; font-size: 0.8rem; cursor: pointer;
+    }
+    .jump-btn:hover { background: #5b4635; }
+    .font-size-group, .theme-group {
+      display: flex; align-items: center; gap: 4px; background: #fff;
+      padding: 4px 10px; border-radius: 40px; border: 1px solid #e0d4c5;
+    }
+    .font-btn {
+      background: transparent; border: none; padding: 4px 8px; border-radius: 20px;
+      font-size: 0.9rem; font-weight: 600; color: #5c4b39; cursor: pointer;
+    }
+    .font-btn.active { background: #3e2e21; color: #fffcf8; }
+    .theme-dot {
+      width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; cursor: pointer;
+    }
+    .theme-dot.active { border-color: #3e2e21; box-shadow: 0 0 0 2px #fffcf8, 0 0 0 4px #3e2e21; }
+
+    /* 阅读内容 */
+    .reader-content {
+      padding: 36px 48px; background: #fffcf8; min-height: 380px;
+      max-height: 50vh; overflow-y: auto; font-size: 1.1rem; line-height: 1.8;
+      color: #2f241b; transition: background 0.3s, color 0.3s; scroll-behavior: smooth;
+    }
+    .reader-content p { margin-bottom: 1.5em; text-indent: 2em; }
+    .loading-placeholder { text-align: center; color: #a28e7a; font-style: italic; padding: 60px 0; }
+
+    /* 翻页栏 */
+    .pagination-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 28px; background: #faf6f0; border-top: 1px solid #e6dcd0;
+      border-bottom: 1px solid #e6dcd0; flex-wrap: wrap; gap: 10px;
+    }
+    .page-info { font-size: 0.9rem; color: #6b5a49; background: #f3ede5; padding: 6px 18px; border-radius: 40px; }
+    .page-controls { display: flex; gap: 10px; flex-wrap: wrap; }
+    .page-btn {
+      background: #fff; border: 1px solid #d9cdbe; color: #3e2e21;
+      padding: 8px 18px; border-radius: 40px; font-size: 0.9rem; cursor: pointer;
+    }
+    .page-btn:hover:not(:disabled) { background: #efe6dc; border-color: #b7a48e; }
+    .page-btn:disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+
+    /* 书架 */
+    .bookshelf {
+      padding: 14px 28px 18px; background: #fff; border-top: 1px solid #e8dfd1;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+    }
+    .shelf-label { font-size: 0.8rem; font-weight: 600; color: #7b6b5a; text-transform: uppercase; }
+    .book-chip {
+      background: #f2ece4; border: 1px solid #e0d4c5; padding: 7px 16px;
+      border-radius: 40px; font-size: 0.85rem; color: #3e2e21; cursor: pointer;
+    }
+    .book-chip:hover { background: #e6dacd; border-color: #b7a48e; }
+    .book-chip.active { background: #3e2e21; border-color: #3e2e21; color: #fffcf8; }
+
+    /* 深色主题 */
+    body[data-theme="dark"] .reader-container { background: #2a2a2a; border-color: #444; }
+    body[data-theme="dark"] .reader-header,
+    body[data-theme="dark"] .chapter-nav,
+    body[data-theme="dark"] .toolbar-extra,
+    body[data-theme="dark"] .pagination-bar,
+    body[data-theme="dark"] .bookshelf { background: #2f2f2f; border-color: #444; color: #ddd; }
+    body[data-theme="dark"] .reader-content { background: #1e1e1e; color: #d4d4d4; }
+    body[data-theme="dark"] .book-chip { background: #3d3d3d; border-color: #555; color: #eee; }
+    body[data-theme="dark"] .book-chip.active { background: #a0a0a0; border-color: #ccc; color: #1e1e1e; }
+    body[data-theme="dark"] .nav-btn,
+    body[data-theme="dark"] .page-btn,
+    body[data-theme="dark"] .chapter-select { background: #3d3d3d; border-color: #555; color: #eee; }
+    body[data-theme="dark"] .page-info { background: #3d3d3d; color: #ddd; }
+
+    @media (max-width: 700px) {
+      .reader-header { flex-direction: column; align-items: flex-start; padding: 14px 18px; }
+      .chapter-nav, .toolbar-extra { padding: 10px 18px; }
+      .reader-content { padding: 24px 18px; min-height: 280px; }
+      .pagination-bar { flex-direction: column; align-items: stretch; }
+      .page-controls { justify-content: center; }
+    }
+  </style>
+</head>
+<body data-theme="light">
+<div class="reader-container">
+
+  <div class="reader-header">
+    <div class="book-title" id="currentBookTitle">
+      📖 未加载小说 <span class="book-badge" id="book-badge" id="bookBadge">0/0</span>
+    </div>
+    <div class="chapter-indicator" id="chapterIndicator">第 0 章 / 共 0 章</div>
+  </div>
+
+  <div class="chapter-nav">
+    <button class="nav-btn" id="prevChapterBtn" disabled>◀ 上一章</button>
+    <button class="nav-btn" id="nextChapterBtn" disabled>下一章 ▶</button>
+    <select class="chapter-select" id="chapterSelect" disabled></select>
+    <button class="nav-btn" id="firstChapterBtn" disabled>⏮ 第一章</button>
+    <button class="nav-btn" id="lastChapterBtn" disabled>最后一章 ⏭</button>
+  </div>
+
+  <div class="toolbar-extra">
+    <div class="page-jump-group">
+      <label>跳页</label>
+      <input type="number" id="pageJumpInput" class="page-input" value="1" min="1" disabled>
+      <button class="jump-btn" id="pageJumpBtn" disabled>跳转</button>
+    </div>
+    <div class="font-size-group">
+      <button class="font-btn" id="fontSmallBtn">A-</button>
+      <button class="font-btn active" id="fontMediumBtn">A</button>
+      <button class="font-btn" id="fontLargeBtn">A+</button>
+    </div>
+    <div class="theme-group">
+      <div class="theme-dot active" data-theme="light" style="background:#fffcf8;border:1px solid #d9cdbe;"></div>
+      <div class="theme-dot" data-theme="dark" style="background:#1e1e1e;border:1px solid #555;"></div>
+    </div>
+  </div>
+
+  <div class="reader-content" id="readerContent">
+    <div class="loading-placeholder">📖 请先将小说数据填入代码中的 novels 数组</div>
+  </div>
+
+  <div class="pagination-bar">
+    <div class="page-info" id="pageInfo">第 0 / 0 页</div>
+    <div class="page-controls">
+      <button class="page-btn" id="prevPageBtn" disabled>◀ 上一页</button>
+      <button class="page-btn" id="nextPageBtn" disabled>下一页 ▶</button>
+    </div>
+  </div>
+
+  <div class="bookshelf" id="bookshelf">
+    <span class="shelf-label">📚 书架</span>
+  </div>
+
+</div>
+
+<script>
+(function() {
+  // ============================================================
+  // ★★★ 在这里填入你的小说数据 ★★★
+  // 格式：
+  // const novels = [
+  //   {
+  //     title: '书名',
+  //     chapters: [
+  //       ['第一章第一段', '第一章第二段'],
+  //       ['第二章第一段', '第二章第二段']
+  //     ]
+  //   }
+  // ];
+  // ============================================================
+  const novels = [];   // ← 空数组，请自行填充
+
+  // ---------- 状态 ----------
+  let currentNovelIndex = 0;
+  let currentChapterIndex = 0;
+  let currentPageIndex = 0;
+  let pages = [];
+  const PARAGRAPHS_PER_PAGE = 2;   // 每页段落数，可改
+
+  // ---------- DOM ----------
+  const currentBookTitleEl = document.getElementById('currentBookTitle');
+  const bookBadgeEl = document.getElementById('bookBadge');
+  const chapterIndicatorEl = document.getElementById('chapterIndicator');
+  const chapterSelectEl = document.getElementById('chapterSelect');
+  const readerContentEl = document.getElementById('readerContent');
+  const prevChapterBtn = document.getElementById('prevChapterBtn');
+  const nextChapterBtn = document.getElementById('nextChapterBtn');
+  const firstChapterBtn = document.getElementById('firstChapterBtn');
+  const lastChapterBtn = document.getElementById('lastChapterBtn');
+  const prevPageBtn = document.getElementById('prevPageBtn');
+  const nextPageBtn = document.getElementById('nextPageBtn');
+  const pageInfoEl = document.getElementById('pageInfo');
+  const bookshelfEl = document.getElementById('bookshelf');
+  const pageJumpInput = document.getElementById('pageJumpInput');
+  const pageJumpBtn = document.getElementById('pageJumpBtn');
+  const fontSmallBtn = document.getElementById('fontSmallBtn');
+  const fontMediumBtn = document.getElementById('fontMediumBtn');
+  const fontLargeBtn = document.getElementById('fontLargeBtn');
+  const themeDots = document.querySelectorAll('.theme-dot');
+
+  // ---------- 分页 ----------
+  function paginateChapter(paragraphs) {
+    const pagesArr = [];
+    for (let i = 0; i < paragraphs.length; i += PARAGRAPHS_PER_PAGE) {
+      pagesArr.push(paragraphs.slice(i, i + PARAGRAPHS_PER_PAGE));
+    }
+    if (pagesArr.length === 0) pagesArr.push(['（本章暂无内容）']);
+    return pagesArr;
+  }
+
+  // ---------- 渲染 ----------
+  function renderAll() {
+    // 无数据时显示占位
+    if (!novels.length) {
+      currentBookTitleEl.innerHTML = '📖 未加载小说 <span class="book-badge" id="bookBadge">0/0</span>';
+      chapterIndicatorEl.textContent = '第 0 章 / 共 0 章';
+      readerContentEl.innerHTML = '<div class="loading-placeholder">📖 请先将小说数据填入代码中的 novels 数组</div>';
+      pageInfoEl.textContent = '第 0 / 0 页';
+      [prevChapterBtn, nextChapterBtn, firstChapterBtn, lastChapterBtn,
+       prevPageBtn, nextPageBtn, pageJumpBtn].forEach(b => b.disabled = true);
+      chapterSelectEl.disabled = true;
+      pageJumpInput.disabled = true;
+      chapterSelectEl.innerHTML = '';
+      return;
+    }
+
+    const novel = novels[currentNovelIndex];
+    const chapters = novel.chapters;
+    const chapterCount = chapters.length;
+
+    if (currentChapterIndex >= chapterCount) currentChapterIndex = chapterCount - 1;
+    if (currentChapterIndex < 0) currentChapterIndex = 0;
+
+    const chapterParagraphs = chapters[currentChapterIndex] || [];
+    pages = paginateChapter(chapterParagraphs);
+
+    if (currentPageIndex >= pages.length)currentPageIndex = pages.length - 1;
+    if (currentPageIndex < 0) currentPageIndex = 0;
+
+    // 顶部信息
+    currentBookTitleEl.innerHTML = `📖 ${novel.title} <span class="book-badge" id="bookBadge">${currentNovelIndex + 1}/${novels.length}</span>`;
+    chapterIndicatorEl.textContent = `第 ${currentChapterIndex + 1} 章 / 共 ${chapterCount} 章`;
+
+    // 章节下拉
+    chapterSelectEl.innerHTML = '';
+    chapterSelectEl.disabled = false;
+    for (let i = 0; i < chapterCount; i++) {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.textContent = `第 ${i + 1} 章`;
+      if (i === currentChapterIndex) opt.selected = true;
+      chapterSelectEl.appendChild(opt);
+    }
+
+    // 阅读内容
+    const currentPageParagraphs = pages[currentPageIndex] || ['（内容为空）'];
+    readerContentEl.innerHTML = '';
+    currentPageParagraphs.forEach(para => {
+      const p = document.createElement('p');
+      p.textContent = para;
+      readerContentEl.appendChild(p);
+    });
+
+    // 翻页栏
+    const totalPages = pages.length;
+    pageInfoEl.textContent = `第 ${currentPageIndex + 1} / ${totalPages} 页`;
+    prevPageBtn.disabled = (currentPageIndex === 0);
+    nextPageBtn.disabled = (currentPageIndex === totalPages - 1);
+
+    // 章节按钮状态
+    prevChapterBtn.disabled = (currentChapterIndex === 0);
+    nextChapterBtn.disabled = (currentChapterIndex === chapterCount - 1);
+    firstChapterBtn.disabled = (currentChapterIndex === 0);
+    lastChapterBtn.disabled = (currentChapterIndex === chapterCount - 1);
+
+    // 跳页
+    pageJumpInput.disabled = false;
+    pageJumpBtn.disabled = false;
+    pageJumpInput.max = totalPages;
+    pageJumpInput.value = currentPageIndex + 1;
+
+    // 书架高亮
+    document.querySelectorAll('.book-chip').forEach((chip, idx) => {
+      chip.classList.toggle('active', idx === currentNovelIndex);
+    });
+
+    readerContentEl.scrollTop = 0;
+  }
+
+  // ---------- 书架 ----------
+  function renderBookshelf() {
+    bookshelfEl.innerHTML = '<span class="shelf-label">📚 书架</span>';
+    novels.forEach((novel, index) => {
+      const chip = document.createElement('button');
+      chip.className = 'book-chip' + (index === currentNovelIndex ? ' active' : '');
+      chip.textContent = novel.title;
+      chip.addEventListener('click', () => {
+        currentNovelIndex = index;
+        currentChapterIndex = 0;
+        currentPageIndex = 0;
+        renderAll();
+      });
+      bookshelfEl.appendChild(chip);
+    });
+  }
+
+  // ---------- 字号 ----------
+  function setFontSize(size) {
+    if(size === 'small') readerContentEl.style.fontSize = '0.95rem';
+    else if (size === 'medium') readerContentEl.style.fontSize = '1.1rem';
+    else if (size === 'large') readerContentEl.style.fontSize = '1.3rem';
+    [fontSmallBtn, fontMediumBtn, fontLargeBtn].forEach(b => b.classList.remove('active'));
+    if (size === 'small') fontSmallBtn.classList.add('active');
+    else if (size === 'medium') fontMediumBtn.classList.add('active');
+    else if (size === 'large') fontLargeBtn.classList.add('active');
+  }
+
+  // ---------- 主题 ----------
+  function setTheme(theme) {
+    document.body.setAttribute('data-theme', theme);
+    themeDots.forEach(dot => dot.classList.toggle('active', dot.dataset.theme === theme));
+  }
+
+  // ---------- 事件 ----------
+  function bindEvents() {
+    prevChapterBtn.addEventListener('click', () => {
+      if (currentChapterIndex > 0) { currentChapterIndex--; currentPageIndex = 0; renderAll(); }
+    });
+    nextChapterBtn.addEventListener('click', () => {
+      const novel = novels[currentNovelIndex];
+      if (novel && currentChapterIndex < novel.chapters.length - 1) {
+        currentChapterIndex++; currentPageIndex = 0; renderAll();
+      }
+    });
+    firstChapterBtn.addEventListener('click', () => {
+      if (currentChapterIndex > 0) { currentChapterIndex = 0; currentPageIndex = 0; renderAll(); }
+    });
+    lastChapterBtn.addEventListener('click', () => {
+      const novel = novels[currentNovelIndex];
+      if (novel && currentChapterIndex < novel.chapters.length - 1) {
+        currentChapterIndex = novel.chapters.length - 1; currentPageIndex = 0; renderAll();
+      }
+    });
+    chapterSelectEl.addEventListener('change', (e) => {
+      const newChapter = parseInt(e.target.value, 10);
+      if (!isNaN(newChapter) && novels[currentNovelIndex] && newChapter >= 0 && newChapter < novels[currentNovelIndex].chapters.length) {
+        currentChapterIndex = newChapter; currentPageIndex = 0; renderAll();
+      }
+    });
+
+    prevPageBtn.addEventListener('click', () => { if (currentPageIndex > 0) { currentPageIndex--; renderAll(); } });
+    nextPageBtn.addEventListener('click', () => { if (currentPageIndex < pages.length - 1) { currentPageIndex++; renderAll(); } });
+
+    pageJumpBtn.addEventListener('click', () => {
+      const target = parseInt(pageJumpInput.value, 10);
+      if (!isNaN(target) && target >= 1 && target <= pages.length) {
+        currentPageIndex = target - 1; renderAll();
+      } else {
+        pageJumpInput.value = currentPageIndex + 1;
+      }
+    });
+    pageJumpInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') pageJumpBtn.click(); });
+
+    fontSmallBtn.addEventListener('click', () => setFontSize('small'));
+    fontMediumBtn.addEventListener('click', () => setFontSize('medium'));
+    fontLargeBtn.addEventListener('click', () => setFontSize('large'));
+
+    themeDots.forEach(dot => dot.addEventListener('click', () => setTheme(dot.dataset.theme)));
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' && !prevPageBtn.disabled) { prevPageBtn.click(); e.preventDefault(); }
+      else if (e.key === 'ArrowRight' && !nextPageBtn.disabled) { nextPageBtn.click(); e.preventDefault(); }
+    });
+  }
+
+  // ---------- 启动 ----------
+  function init() {
+    renderBookshelf();
+    bindEvents();
+    renderAll();
+  }
+  init();
+})();
+</script>
+</body>
+</html>
